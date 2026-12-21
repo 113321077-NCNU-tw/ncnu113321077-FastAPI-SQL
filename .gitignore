@@ -1,0 +1,15 @@
+# Python virtual environment & bytecode
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Secrets & local environment
+.env
+!.env.example
+.secrets_*
+*.log
+
+# Benchmark runtime temp tokens
+perf/results/_*.json
