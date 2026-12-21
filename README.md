@@ -102,7 +102,7 @@ docker compose up --build -d
 
 ---
 
-## 四、API 路由與資料庫物件對應一覽（33 條 Router 路由 + `/api/health`；各端點審查詳見 [`psql.md`](psql.md#三全部-api-用途與合併冗餘審查)）
+## 四、API 路由與資料庫物件對應一覽（33 條 Router 路由 + `/api/health`
 
 ### 1. 公開檢視表查詢路由（三層白名單：`method > arg > type checking`）
 
