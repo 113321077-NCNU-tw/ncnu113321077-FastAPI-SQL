@@ -160,5 +160,5 @@ docker compose up --build -d
 
 所有內建帳號密碼皆為 **`Passw0rd!`**（前端右上角下拉選單可一鍵切換）：`alice`（攝影賣家）、`bob`（電腦硬體控）、`carol`（影音工作室）、`dave`（含一筆棄標紀錄）、`admin`（平台管理員）。
 
-- **自動化 CI**：[`.github/workflows/ci.yml`](github/workflows/ci.yml) 於每次 `push` / `pull_request` 自動啟動官方 SQL Server 2022 容器、執行 `scripts/init_db.py` 建庫並跑完 `pytest`。
+- **自動化 CI**：[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 於每次 `push` / `pull_request` 自動啟動官方 SQL Server 2022 容器、執行 `scripts/init_db.py` 建庫並跑完 `pytest`。
 - **高效能壓測成果（[docs/perf_log.md](docs/perf_log.md)）**：由 Baseline（`89.68 req/s`, P50 `6,900 ms`）歷經多輪調優至 Round 4（`perf-r4`），在同機達到 Locust **5,000 VUs / `600` 在途連線 `2,623.75 req/s`（尖峰 `3,166.80 req/s`）**，以及 16,000 筆熱門搶標風暴 **`5,146.88 bids/s`（P50 `62.39 ms`、`15,998/15,998` 失敗 1:1 持久化、8 項 DB 不變量為 `0`）**。
