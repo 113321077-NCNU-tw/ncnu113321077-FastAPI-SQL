@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>競標交易平台 — 113321077 陳溢謙</title>
+  <link rel="stylesheet" href="/style.css?v=6" />
+</head>
+<body>
+  <header>
+    <div class="brand">
+      🔨 競標交易平台
+      <span class="sub">電腦零件・影音設備・攝影器材｜113321077 陳溢謙｜SQL Views for FastAPI</span>
+    </div>
+    <nav class="nav-tabs">
+      <button class="active" data-tab="market">拍賣市集</button>
+      <button data-tab="sell">刊登拍賣</button>
+      <button data-tab="my">我的紀錄＆設備</button>
+      <button id="adminTabBtn" class="hidden" data-tab="admin">管理後台</button>
+    </nav>
+    <div class="auth-bar">
+      <span id="userLabel">尚未登入</span>
+      <select id="quickAccount">
+        <option value="">⚡ 快速切換 Demo 帳號…</option>
+        <option value="alice">alice（買賣家：阿狸攝影）</option>
+        <option value="bob">bob（買賣家：阿博硬體控）</option>
+        <option value="carol">carol（買家：卡蘿影音工作室）</option>
+        <option value="dave">dave（買家：大衛改機坊）</option>
+        <option value="admin">admin（平台管理員）</option>
+      </select>
+      <button id="logoutBtn" class="btn sm secondary" style="display:none;">登出</button>
+      <a href="/api/docs" target="_blank" class="btn sm secondary" style="text-decoration:none;">Swagger API ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. 拍賣市集 -->
+    <section id="tab-market">
+      <div class="market-grid">
+        <div class="card">
+          <h2>📂 商品分類 (vd_category)</h2>
+          <ul id="categoryList" class="cat-list"></ul>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h2 style="margin:0;border:none;padding:0;">🔥 拍賣列表 (vd_auctionlist)</h2>
+            <div style="display:flex;gap:6px;">
+              <select id="filterStatus">
+                <option value="">全部狀態</option>
+                <option value="Active">競標中 (Active)</option>
+                <option value="Sold">已結標成交 (Sold)</option>
+                <option value="Unsold">流標 (Unsold)</option>
+              </select>
+              <select id="filterSort">
+                <option value="ending">即將結標優先</option>
+                <option value="bids">最多出價優先</option>
+                <option value="price_asc">價格低→高</option>
+                <option value="price">價格高→低</option>
+                <option value="newest">最新上架</option>
+              </select>
+            </div>
+          </div>
+          <div id="auctionList"></div>
+        </div>
+
+        <div class="card">
+          <h2>🔍 拍賣詳情・相容性檢查・透明出價與留言</h2>
+          <div id="detailBody" class="muted">請點選中間任一拍賣項目查看詳情。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 刊登拍賣 -->
+    <section id="tab-sell" class="hidden">
+      <div class="card" style="max-width:780px;margin:0 auto;">
+        <h2>➕ 刊登二手商品拍賣 (sp_CreateAuction)</h2>
+        <p class="muted" style="margin-top:0;">
+          為確保有效商品資訊：二手商品強制要求填寫「原廠品牌、原廠型號、官方商品參考網址」及該分類必填規格；圖片上傳後預設為 Pending 待管理員審核通過才公開顯示。
+        </p>
+        <form id="sellForm">
+          <div class="form-row">
+            <label>商品分類 (葉節點分類) *
+              <select id="sellCategory" name="category_id" required></select>
+            </label>
+            <label>品況 (ItemCondition) *
+              <select name="item_condition" required>
+                <option value="LikeNew">近全新 (LikeNew)</option>
+                <option value="Good" selected>良好正常 (Good)</option>
+                <option value="Fair">有使用痕跡 (Fair)</option>
+                <option value="New">全新未拆 (New)</option>
+                <option value="ForParts">零件機/故障 (ForParts)</option>
+              </select>
+            </label>
+          </div>
+          <div class="form-row">
+            <label style="grid-column:1/-1;">拍賣標題 *
+              <input name="title" required minlength="4" placeholder="例：Sony FE 24-70mm F2.8 GM II 公司貨盒單齊" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label>原廠品牌 (OriginalBrand) *
+              <input name="original_brand" required placeholder="例：Sony / ASUS / Shure" />
+            </label>
+            <label>原廠型號 (OriginalModel) *
+              <input name="original_model" required placeholder="例：SEL2470GM2 / ROG-STRIX-Z790-F" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label style="grid-column:1/-1;">原廠官方參考網址 (OriginalURL，須為 http/https) *
+              <input name="original_url" type="url" required placeholder="https://www.sony.com.tw/..." />
+            </label>
+          </div>
+          <div class="form-row">
+            <label>起標價 (NT$) *
+              <input name="start_price" type="number" min="1" value="1000" required />
+            </label>
+            <label>最低每刀加價 (NT$) *
+              <input name="bid_increment" type="number" min="1" value="100" required />
+            </label>
+            <label>隱藏底價 (選填，未達則流標)
+              <input name="reserve_price" type="number" min="1" placeholder="不設底價請留空" />
+            </label>
+            <label>競標時長 (分鐘，5~20160) *
+              <input name="duration_minutes" type="number" min="5" max="20160" value="1440" required />
+            </label>
+          </div>
+          <div class="detail-section">
+            <strong>分類規格欄位 (vd_categoryspec)</strong>
+            <div id="sellSpecsBox" class="form-row" style="margin-top:6px;"></div>
+          </div>
+          <div class="form-row" style="margin-top:8px;">
+            <label style="grid-column:1/-1;">商品實拍圖片網址（多張請以逗號分隔，送出後需經管理員審核）
+              <input name="images" placeholder="https://placehold.co/600x400/png?text=My+Item" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label style="grid-column:1/-1;">商品詳細說明
+              <textarea name="description" rows="3" placeholder="購買日期、保固狀況、配件清單…"></textarea>
+            </label>
+          </div>
+          <div id="adminSellOpts" class="detail-section hidden" style="margin-bottom:10px;">
+            <strong>🔒 管理員專用選項</strong>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;">
+              <label style="display:inline-flex;align-items:center;gap:6px;flex-direction:row;">
+                <input type="checkbox" name="is_test" style="width:auto;" /> 🧪 設為測試用商品（僅 Admin 可檢視與使用，預設暫停競標）
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:6px;flex-direction:row;">
+                <input type="checkbox" name="bidding_paused" style="width:auto;" /> ⏸️ 暫停競標服務
+              </label>
+            </div>
+          </div>
+          <button type="submit" class="btn">送出刊登</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 3. 我的紀錄＆設備 -->
+    <section id="tab-my" class="hidden">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div class="card">
+          <h2>🖥️ 我的現有設備 (vd_my_device — 供器材相容性檢查)</h2>
+          <div id="myDevicesList"></div>
+          <hr style="border:none;border-top:1px solid var(--line);margin:12px 0;" />
+          <h3 style="font-size:.95rem;margin:0 0 8px;">➕ 新增我的設備 (sp_CreateDevice)</h3>
+          <form id="deviceForm">
+            <div class="form-row">
+              <label>設備分類 *
+                <select id="devCategory" name="category_id" required></select>
+              </label>
+              <label>設備自訂名稱 *
+                <input name="name" required placeholder="例：我的 Sony A7 IV 機身 / 桌機 Z790 主機板" />
+              </label>
+            </div>
+            <div id="devSpecsBox" class="form-row"></div>
+            <button type="submit" class="btn sm">儲存設備</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>🤝 我的得標交易紀錄 (vd_my_deal — 無金流物流，記錄履約或棄標)</h2>
+          <div id="myDealsList"></div>
+        </div>
+
+        <div class="card">
+          <h2>🎯 我參與競標的拍賣 (vd_my_bidding)</h2>
+          <div id="myBidsList"></div>
+        </div>
+
+        <div class="card">
+          <h2>📦 我刊登的拍賣 (vd_my_listing)</h2>
+          <div id="myListingsList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 管理後台 -->
+    <section id="tab-admin" class="hidden">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div class="card">
+          <h2>🖼️ 待審核商品圖片 (vd_admin_pending_image / sp_ReviewImage)</h2>
+          <div id="adminImagesList"></div>
+        </div>
+        <div class="card">
+          <h2>⚖️ 檢舉與棄標申訴處理 (vd_admin_report / sp_ResolveReport)</h2>
+          <div id="adminReportsList"></div>
+        </div>
+        <div class="card" style="grid-column:1/-1;">
+          <h2>🧪 測試用商品與競標服務管理 (vd_admin_auction / sp_SetAuctionBiddingPaused)</h2>
+          <div id="adminAuctionsList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js?v=6"></script>
+</body>
+</html>

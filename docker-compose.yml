@@ -1,0 +1,76 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?請於 .env 設定強密碼 MSSQL_SA_PASSWORD}"
+    ports:
+      - "${MSSQL_HOST_PORT:-11433}:1433"
+    volumes:
+      - mssql_data:/var/opt/mssql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  db-init:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_DRIVER: "${DB_DRIVER:-ODBC Driver 18 for SQL Server}"
+      DB_SERVER: "db"
+      DB_PORT: "1433"
+      DB_NAME: "${DB_NAME:-AuctionDB}"
+      DB_USER: "${DB_USER:-auction_api}"
+      DB_PASSWORD: "${DB_PASSWORD:?請於 .env 設定 DB_PASSWORD}"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?請於 .env 設定 MSSQL_SA_PASSWORD}"
+    command: ["python", "scripts/init_db.py", "--reset", "0", "--seed", "1"]
+    restart: "no"
+
+  api:
+    build: .
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      DB_DRIVER: "${DB_DRIVER:-ODBC Driver 18 for SQL Server}"
+      DB_SERVER: "db"
+      DB_PORT: "1433"
+      DB_NAME: "${DB_NAME:-AuctionDB}"
+      DB_USER: "${DB_USER:-auction_api}"
+      DB_PASSWORD: "${DB_PASSWORD:?請於 .env 設定 DB_PASSWORD}"
+      DB_TRUST_CERT: "yes"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?請於 .env 設定 JWT_SECRET_KEY}"
+      ACCESS_TOKEN_EXPIRE_MINUTES: "${ACCESS_TOKEN_EXPIRE_MINUTES:-120}"
+      DEBUG: "false"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:7777,http://127.0.0.1:7777}"
+      CLOSE_JOB_INTERVAL_SEC: "${CLOSE_JOB_INTERVAL_SEC:-5}"
+      AUTH_COOKIE_SECURE: "${AUTH_COOKIE_SECURE:-false}"
+      ENABLE_CLOSE_JOB: "true"
+    ports:
+      - "${API_HOST_PORT:-7777}:7777"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7777/api/health', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  mssql_data:
