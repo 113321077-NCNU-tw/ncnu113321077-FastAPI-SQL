@@ -3,7 +3,8 @@ FROM mcr.microsoft.com/devcontainers/python:1-3.12-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN grep -rl "dl.yarnpkg.com" /etc/apt/sources.list.d/ 2>/dev/null | xargs -r rm -f \
+    && apt-get update && apt-get install -y --no-install-recommends \
         curl \
         gnupg2 \
         ca-certificates \
