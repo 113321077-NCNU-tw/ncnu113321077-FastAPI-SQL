@@ -1,5 +1,7 @@
 # 競標交易平台（電腦零件・影音設備・攝影器材）
 
+[![CI (FastAPI + SQL Server pytest)](https://github.com/113321077-NCNU-tw/ncnu113321077-FastAPI-SQL/actions/workflows/ci.yml/badge.svg)](https://github.com/113321077-NCNU-tw/ncnu113321077-FastAPI-SQL/actions/workflows/ci.yml)
+
 - **學號**：`113321077`
 - **技術架構**：以 **SQL Server 2022 Express（19 張表 / 15 條索引 / 21 個 `vd_*` Views / 29 個 Stored Procedures / 5 個 Functions / `api_role` 最小權限）** 搭配 **FastAPI + 純 ASGI 高併發邊緣層（`HyperEdge` / `SharedGateHub` / `AsyncSingleFlight`）+ 原生 Web Demo UI** 實作。
 
@@ -53,7 +55,7 @@ auction-platform/
 ├── scripts/
 │   └── init_db.py             # 跨平台 Python SQL 初始化腳本（供 Docker Compose 與 GitHub Actions CI 使用）
 ├── perf/                      # Locust / 多程序截標與搶標風暴壓測套件
-├── tests/                     # 22 項自動化整合測試（13 項商業規則/併發/相容 + 9 項資安測試）
+├── tests/                     # 24 項自動化整合測試（14 項商業規則/併發/相容 + 10 項資安測試）
 ├── main.py                    # 跨平台啟動入口（支援任意目錄 python main.py --port ...）
 ├── run.bat / start.bat        # Windows  portable 啟動腳本（自動偵測 venv/.venv/python 呼叫 main.py）
 ├── .github/workflows/ci.yml   # GitHub Actions CI：啟動 SQL Server 2022 容器初始化並跑全套 pytest
@@ -100,9 +102,22 @@ docker compose up --build -d
 ```
 - 啟動流程：`db`（SQL Server 2022 Express + `mssql_data` volume 持久化）健康檢查通過 → `db-init` 執行 `scripts/init_db.py --reset 0 --seed 1`（冪等建表並僅於空庫時匯入種子資料，實測重啟後略過 `05_seed.sql` 保留既有資料）→ `api` 啟動 Uvicorn（非 root 帳號 `appuser`、停用 `--reload`、通過 `/api/health` 健康檢查）。
 
+### 方式 C：GitHub Codespaces 雲端一鍵執行（免本機安裝）
+
+本專案內建 [`.devcontainer/`](.devcontainer/devcontainer.json) 設定，可直接於 GitHub 雲端啟動 **FastAPI + SQL Server 2022** 完整執行環境：
+
+1. 開啟 GitHub 儲存庫，點選 **`<> Code` → `Codespaces` → `Create codespace on main`**。
+2. 等待容器建置完成後，`.devcontainer/setup.sh` 會自動安裝套件、產生 `.env`（含隨機 `JWT_SECRET_KEY`）、等待 SQL Server 就緒並執行 `scripts/init_db.py`。
+3. 於 Codespace 終端機執行：
+   ```bash
+   python main.py          # 啟動後自動轉發 7777 埠並開啟首頁與 /api/docs
+   pytest -v -p no:logging # 執行 24 項真實資料庫整合測試
+   ```
+4. **手動觸發雲端驗證**：亦可於 GitHub 儲存庫 **`Actions` → `CI (FastAPI + SQL Server pytest)` → `Run workflow`** 手動跑完建庫、冪等檢查、`python main.py` 實機冒煙測試、24 項 `pytest` 及 Docker／DevContainer 映像驗證。
+
 ---
 
-## 四、API 路由與資料庫物件對應一覽（33 條 Router 路由 + `/api/health`）
+## 四、API 路由與資料庫物件對應一覽（33 條 Router 路由 + `/api/health`；各端點審查詳見 [`psql.md`](psql.md#三全部-api-用途與合併冗餘審查)）
 
 ### 1. 公開檢視表查詢路由（三層白名單：`method > arg > type checking`）
 
@@ -160,5 +175,6 @@ docker compose up --build -d
 
 所有內建帳號密碼皆為 **`Passw0rd!`**（前端右上角下拉選單可一鍵切換）：`alice`（攝影賣家）、`bob`（電腦硬體控）、`carol`（影音工作室）、`dave`（含一筆棄標紀錄）、`admin`（平台管理員）。
 
-- **自動化 CI**：[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 於每次 `push` / `pull_request` 自動啟動官方 SQL Server 2022 容器、執行 `scripts/init_db.py` 建庫並跑完 `pytest`。
+- **自動化 CI**：[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 於每次 `push`、`pull_request` 或手動 `workflow_dispatch` 自動啟動官方 SQL Server 2022 容器，執行建庫、冪等重跑、`python main.py` 實機冒煙測試、24 項 `pytest` 與 Docker／Codespaces 映像驗證。
+- **延伸課程文件**：[`psql.md`](psql.md)（W01–W12 驗收對照與全 API 審查）、[`ai.md`](ai.md)（AI 協作決策與實測抓錯 8 大案例）。
 - **高效能壓測成果（[docs/perf_log.md](docs/perf_log.md)）**：由 Baseline（`89.68 req/s`, P50 `6,900 ms`）歷經多輪調優至 Round 4（`perf-r4`），在同機達到 Locust **5,000 VUs / `600` 在途連線 `2,623.75 req/s`（尖峰 `3,166.80 req/s`）**，以及 16,000 筆熱門搶標風暴 **`5,146.88 bids/s`（P50 `62.39 ms`、`15,998/15,998` 失敗 1:1 持久化、8 項 DB 不變量為 `0`）**。

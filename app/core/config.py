@@ -12,6 +12,18 @@ def _bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
 
 
+def _build_cors_origins() -> list[str]:
+    origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+    codespace = os.getenv("CODESPACE_NAME", "").strip()
+    domain = os.getenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "").strip()
+    if codespace and domain:
+        port = os.getenv("APP_PORT", "7777").strip() or "7777"
+        cs_origin = f"https://{codespace}-{port}.{domain}"
+        if cs_origin not in origins:
+            origins.append(cs_origin)
+    return origins
+
+
 class Settings:
     # 資料庫（API 專用帳號：只能 SELECT vd_* views、EXECUTE sp_* procedures）
     DB_DRIVER = os.getenv("DB_DRIVER", "ODBC Driver 18 for SQL Server")
@@ -40,7 +52,7 @@ class Settings:
 
     # 其他
     DEBUG = _bool("DEBUG", False)       # true 才會在錯誤回應中顯示 SQL 細節（只能在開發時用）
-    CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+    CORS_ORIGINS = _build_cors_origins()
     CLOSE_JOB_INTERVAL_SEC = int(os.getenv("CLOSE_JOB_INTERVAL_SEC", "5"))
     ENABLE_REQUEST_LOG = _bool("ENABLE_REQUEST_LOG", True)
     ENABLE_CLOSE_JOB = _bool("ENABLE_CLOSE_JOB", True)

@@ -1,0 +1,22 @@
+{
+  "name": "Auction Platform (FastAPI + SQL Server 2022)",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspace",
+  "remoteUser": "vscode",
+  "forwardPorts": [7777],
+  "portsAttributes": {
+    "7777": {
+      "label": "Auction Platform (Web UI & Swagger)",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python"
+      ]
+    }
+  }
+}

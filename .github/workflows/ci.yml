@@ -4,6 +4,7 @@ on:
   push:
     branches: [master, main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
@@ -19,7 +20,7 @@ jobs:
         ports:
           - 1433:1433
         options: >-
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'CiTest#StrongSa2026!' -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'CiTest#StrongSa2026!' -Q 'SELECT 1'"
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'CiTest#StrongSa2026!' -Q 'SELECT 1' || /opt/mssql-tools/sqlcmd -S localhost -U sa -P 'CiTest#StrongSa2026!' -Q 'SELECT 1'"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 12
@@ -27,7 +28,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Install Microsoft ODBC Driver 18 for SQL Server
         run: |
@@ -41,7 +42,7 @@ jobs:
           sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
           cache: pip
@@ -59,6 +60,102 @@ jobs:
           DB_PASSWORD: "CiApi#2026!Secure"
         run: python scripts/init_db.py --server 127.0.0.1 --port 1433 --reset 1 --seed 1 --wait-sec 90
 
+      - name: Verify idempotent re-initialization
+        env:
+          MSSQL_SA_PASSWORD: "CiTest#StrongSa2026!"
+          DB_SERVER: "127.0.0.1"
+          DB_PORT: "1433"
+          DB_NAME: "AuctionDB"
+          DB_USER: "auction_api"
+          DB_PASSWORD: "CiApi#2026!Secure"
+        run: python scripts/init_db.py --server 127.0.0.1 --port 1433 --reset 0 --seed 1 --wait-sec 30
+
+      - name: Smoke test live server via python main.py
+        env:
+          DB_DRIVER: "ODBC Driver 18 for SQL Server"
+          DB_SERVER: "127.0.0.1"
+          DB_PORT: "1433"
+          DB_NAME: "AuctionDB"
+          DB_USER: "auction_api"
+          DB_PASSWORD: "CiApi#2026!Secure"
+          DB_TRUST_CERT: "yes"
+          JWT_SECRET_KEY: "ci-ephemeral-jwt-secret-key-for-automated-testing-only-2026"
+          ACCESS_TOKEN_EXPIRE_MINUTES: "120"
+          DEBUG: "false"
+          CORS_ORIGINS: "http://localhost:7777,http://127.0.0.1:7777"
+          CLOSE_JOB_INTERVAL_SEC: "5"
+          AUTH_COOKIE_SECURE: "false"
+        run: |
+          python - <<'PY'
+          import json
+          import subprocess
+          import sys
+          import time
+          import urllib.request
+          import http.cookiejar
+
+          proc = subprocess.Popen(
+              [sys.executable, "main.py", "--host", "127.0.0.1", "--port", "7777"],
+              stdout=subprocess.PIPE,
+              stderr=subprocess.STDOUT,
+              text=True,
+          )
+          try:
+              base = "http://127.0.0.1:7777"
+              ready = False
+              for _ in range(40):
+                  try:
+                      with urllib.request.urlopen(f"{base}/api/health", timeout=2) as r:
+                          data = json.loads(r.read().decode("utf-8"))
+                          if r.status == 200 and data.get("status") == "ok":
+                              ready = True
+                              break
+                  except Exception:
+                      time.sleep(0.5)
+              if not ready:
+                  raise RuntimeError("Server failed health check on /api/health")
+
+              with urllib.request.urlopen(f"{base}/", timeout=5) as r:
+                  html = r.read().decode("utf-8")
+                  assert r.status == 200 and "<html" in html.lower(), f"Bad / response: {r.status}"
+
+              with urllib.request.urlopen(f"{base}/api/docs", timeout=5) as r:
+                  assert r.status == 200, f"Bad /api/docs response: {r.status}"
+
+              with urllib.request.urlopen(f"{base}/api/public/categorytree/rootid/0", timeout=5) as r:
+                  cats = json.loads(r.read().decode("utf-8"))
+                  assert r.status == 200 and len(cats) >= 18, f"Unexpected categories count: {len(cats)}"
+
+              with urllib.request.urlopen(f"{base}/api/public/auctionlist/cid/0?status=Active&limit=5&skip=0", timeout=5) as r:
+                  items = json.loads(r.read().decode("utf-8"))
+                  total = r.headers.get("X-Total-Count")
+                  assert r.status == 200 and len(items) > 0 and total is not None, f"Bad auctionlist: {r.status} total={total}"
+
+              jar = http.cookiejar.CookieJar()
+              opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+              req = urllib.request.Request(
+                  f"{base}/api/auth/login",
+                  data=json.dumps({"account": "admin", "password": "Passw0rd!"}).encode("utf-8"),
+                  headers={"Content-Type": "application/json"},
+                  method="POST",
+              )
+              with opener.open(req, timeout=5) as r:
+                  assert r.status == 200, f"Login failed: {r.status}"
+              with opener.open(f"{base}/api/auth/me", timeout=5) as r:
+                  me = json.loads(r.read().decode("utf-8"))
+                  assert r.status == 200 and me.get("Account") == "admin", f"Unexpected /me: {me}"
+              print("LIVE_SMOKE_TEST_OK")
+          finally:
+              proc.terminate()
+              try:
+                  out, _ = proc.communicate(timeout=10)
+              except subprocess.TimeoutExpired:
+                  proc.kill()
+                  out, _ = proc.communicate()
+              if out:
+                  print(out[-2000:])
+          PY
+
       - name: Run full pytest suite
         env:
           DB_DRIVER: "ODBC Driver 18 for SQL Server"
@@ -75,3 +172,31 @@ jobs:
           CLOSE_JOB_INTERVAL_SEC: "5"
           AUTH_COOKIE_SECURE: "false"
         run: pytest -v -p no:logging
+
+  docker-and-codespaces:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Verify no leaked .env and validate devcontainer files
+        run: |
+          test ! -f .env
+          python3 -c "import json; b = open('.devcontainer/setup.sh','rb').read(); assert b'\r\n' not in b, 'CRLF found in setup.sh'; json.load(open('.devcontainer/devcontainer.json', encoding='utf-8')); print('DEVCONTAINER_FILES_OK')"
+          bash -n .devcontainer/setup.sh
+
+      - name: Validate docker-compose manifests
+        run: |
+          docker compose --env-file .env.example config --quiet
+          docker compose -f .devcontainer/docker-compose.yml config --quiet
+
+      - name: Build production Dockerfile and dry-run DB init
+        run: |
+          docker build -t auction-api:ci .
+          docker run --rm auction-api:ci python scripts/init_db.py --dry-run
+
+      - name: Build Codespaces devcontainer image and verify ODBC Driver 18
+        run: |
+          docker build -t auction-devcontainer:ci -f .devcontainer/Dockerfile .devcontainer
+          docker run --rm auction-devcontainer:ci sh -c "odbcinst -q -d | grep -q 'ODBC Driver 18 for SQL Server'"
