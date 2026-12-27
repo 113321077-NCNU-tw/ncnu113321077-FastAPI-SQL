@@ -97,7 +97,7 @@ class SecurityHeadersASGIMiddleware:
 
     _SEC_HEADERS = (
         (b"x-content-type-options", b"nosniff"),
-        (b"x-frame-options", b"DENY"),
+        *((() if os.getenv("CODESPACE_NAME", "").strip() else ((b"x-frame-options", b"DENY"),))),
         (b"referrer-policy", b"same-origin"),
         (b"cache-control", b"no-store, no-cache, must-revalidate, max-age=0"),
     )

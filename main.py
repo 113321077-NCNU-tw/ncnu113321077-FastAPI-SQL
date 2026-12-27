@@ -53,6 +53,23 @@ def main() -> None:
     _ensure_env_ready()
     os.chdir(ROOT_DIR)
 
+    cs_name = os.getenv("CODESPACE_NAME", "").strip()
+    cs_domain = os.getenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "").strip()
+    if cs_name and cs_domain:
+        cs_url = f"https://{cs_name}-{args.port}.{cs_domain}"
+        print(
+            "\n[Codespaces] 請開啟以下轉發網址（勿點選下方 http://0.0.0.0 連結）：\n"
+            f"  前端首頁：{cs_url}/\n"
+            f"  Swagger ：{cs_url}/api/docs\n",
+            flush=True,
+        )
+    else:
+        print(
+            f"\n[Local] 前端首頁：http://127.0.0.1:{args.port}/\n"
+            f"        Swagger ：http://127.0.0.1:{args.port}/api/docs\n",
+            flush=True,
+        )
+
     import uvicorn
 
     workers = 1 if args.reload else max(1, args.workers)
@@ -63,6 +80,8 @@ def main() -> None:
         reload=args.reload,
         workers=workers,
         app_dir=str(ROOT_DIR),
+        proxy_headers=True,
+        forwarded_allow_ips="*",
     )
 
 

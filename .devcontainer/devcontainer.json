@@ -8,8 +8,12 @@
   "portsAttributes": {
     "7777": {
       "label": "Auction Platform (Web UI & Swagger)",
+      "protocol": "http",
       "onAutoForward": "openBrowser"
     }
+  },
+  "otherPortsAttributes": {
+    "onAutoForward": "ignore"
   },
   "postCreateCommand": "bash .devcontainer/setup.sh",
   "customizations": {
