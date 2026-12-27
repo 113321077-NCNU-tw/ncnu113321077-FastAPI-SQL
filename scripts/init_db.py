@@ -95,6 +95,13 @@ def _exec_batches(cur, batches: list[str], filename: str) -> None:
 
 
 def main() -> int:
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(BASE_DIR / ".env", override=False)
+    except ImportError:
+        pass
+
     parser = argparse.ArgumentParser(description="Initialize AuctionDB schema, security role, and seed data.")
     parser.add_argument("--server", default=os.getenv("DB_SERVER", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.getenv("DB_PORT", "1433")))

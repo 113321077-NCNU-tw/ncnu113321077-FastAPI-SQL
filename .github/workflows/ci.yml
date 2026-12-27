@@ -70,6 +70,19 @@ jobs:
           DB_PASSWORD: "CiApi#2026!Secure"
         run: python scripts/init_db.py --server 127.0.0.1 --port 1433 --reset 0 --seed 1 --wait-sec 30
 
+      - name: Test Codespaces setup.sh end-to-end
+        env:
+          MSSQL_SA_PASSWORD: "CiTest#StrongSa2026!"
+          DB_SERVER: "127.0.0.1"
+          DB_PORT: "1433"
+          DB_NAME: "AuctionDB"
+          DB_USER: "auction_api"
+          DB_PASSWORD: "CiApi#2026!Secure"
+        run: |
+          trap 'rm -f .env' EXIT
+          rm -f .env
+          bash .devcontainer/setup.sh
+
       - name: Smoke test live server via python main.py
         env:
           DB_DRIVER: "ODBC Driver 18 for SQL Server"
